@@ -1,7 +1,5 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
-
-# dependencies
-/node_modules
+# Dependencies
+/node_modules/
 /.pnp
 .pnp.*
 .yarn/*
@@ -10,32 +8,81 @@
 !.yarn/releases
 !.yarn/versions
 
-# testing
-/coverage
-
-# next.js
+# Next.js build artifacts
 /.next/
 /out/
+/build/
+*.tsbuildinfo
+next-env.d.ts
 
-# production
-/build
-
-# misc
-.DS_Store
+# Environment variables and secrets
+.env*
+!/.env.example
 *.pem
 
-# debug
+# Vercel local configuration
+/.vercel/
+
+# Testing source files
+/tests/
+/__tests__/
+*.test.ts
+*.test.tsx
+*.test.js
+*.test.mjs
+*.test.mts
+*.spec.ts
+*.spec.tsx
+*.spec.js
+
+# Testing configuration
+/playwright.config.ts
+/playwright.config.js
+
+# Test results and coverage
+/test-results/
+/coverage/
+/.nyc_output/
+
+# Browser automation artifacts
+/playwright-report/
+/playwright/.cache/
+/playwright/.auth/
+
+# Development diagnostics and local command manifest
+/.local/
+/scripts/smoke-production.mjs
+/scripts/verify-pdf-bundle.mjs
+/scripts/verify-secrets.mjs
+/scripts/verify-live-chat.mjs
+/scripts/diagnose-gemini.mjs
+/scripts/verify-redis-live.mts
+
+# Internal AI agent documentation
+/AGENTS.md
+/PROJECT_CONTEXT.md
+/PROJECT_STATE.md
+/.agents/
+/.codex/
+/.aws/
+
+# Temporary files and logs
+/tmp/
+/temp/
+*.log
+*.tmp
+*.temp
+*.bak
+*~
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
+pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
-.env*
-
-# vercel
-.vercel
-
-# typescript
-*.tsbuildinfo
-next-env.d.ts
+# OS and IDE artifacts
+.DS_Store
+Thumbs.db
+Desktop.ini
+/.idea/
+/.vscode/
