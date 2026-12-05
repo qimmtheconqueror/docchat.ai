@@ -2,7 +2,7 @@
 
 A multimodal document assistant for general conversation and questions about PDFs. Built with Next.js and the Google Gemini Developer API, with streamed answers and request-scoped document handling.
 
-**Status:** the application has passed local build, browser, live Gemini, and live Redis verification. No public deployment has been verified.
+**Status:** local build, browser, live Gemini, and live Redis verification have passed. The current Vercel deployment has a reproducible PDF validation failure; a diagnostic correction awaits an owner-approved release and production verification.
 
 ## Features
 
@@ -123,6 +123,8 @@ Only Vercel's platform-controlled x-vercel-forwarded-for header is trusted in pr
 
 - PDF checks cover MIME type, extension, signature, byte size, EOF marker, parser validity, encryption, supported structure, and page count. Encrypted, corrupt, XFA, and over-limit files are rejected.
 - Parsing runs in a disposable worker with a 5-second deadline and V8 heap limits. Parser diagnostics are discarded. pdf-lib and its runtime dependencies are explicitly included in Next.js production file tracing.
+- Known document errors return HTTP 400 PDF_UNREADABLE. Worker initialization, dependency, protocol, and unexpected parser failures return sanitized HTTP 500 PDF_VALIDATION_UNAVAILABLE; timeouts and worker memory exhaustion return HTTP 503. Validation remains fail closed.
+- Failure-only server logs contain fixed processing stages, initialization/resolution status, allowlisted error names/codes, worker exit/timeout details, elapsed time, Node/platform, and deployment commit. They never include exception messages/stacks, file paths/names, PDF bytes/text, conversations, credentials, or IP addresses. A random diagnostic identifier joins the failure and worker-exit records; a requested termination can produce exit code 1.
 - The assistant treats PDF contents as untrusted reference data. It is instructed to distinguish document facts from general knowledge, acknowledge missing information, and avoid invented citations. These instructions cannot guarantee factual accuracy or defeat every prompt injection; verify answers and page references.
 - Documents and chat contents are not saved to a database or logged by the application. Redis stores only hashed network identifiers, counts, timestamps, reservation IDs, and input estimates.
 - Markdown raw HTML is disabled and external Markdown images are omitted. Responses use no-store; security headers prevent framing and MIME sniffing and restrict browser device permissions.
@@ -135,7 +137,7 @@ The following results were observed locally on 6 December 2026. Maintainer test 
 
 | Check | Observed result |
 | --- | --- |
-| Backend validation/handler tests | 19 passed; includes PDF boundaries, streaming, quotas, estimates, and sanitized upstream 429 handling |
+| Backend validation/handler tests | 29 passed; includes real PDF workers, document/internal failure classification, deadlines, dependency failures, streaming, quotas, estimates, and sanitized upstream 429 handling |
 | Browser regression tests | 6 Chrome scenarios passed on desktop/mobile; inference mocked |
 | Live Gemini acceptance | Five real requests across two runs verified chat memory, PDF facts/pages/missing information, follow-ups, streaming, and stop; reset/isolation also passed |
 | Live Redis verification | Actual Lua tested with isolated counters: all limits, concurrency, boundary retention, daily last slots, expiry, and cleanup; outage behavior simulated |
@@ -144,7 +146,7 @@ The following results were observed locally on 6 December 2026. Maintainer test 
 | Credential checks | Configured secrets absent from client assets; local environment file ignored |
 | Clean publication snapshot | 41 eligible files copied outside the workspace; locked install, build, lint, types, production startup, and PDF worker execution passed without private files or real credentials |
 
-Public deployment and its actual platform behavior remain unverified. Mocked tests do not establish provider availability; local live tests do not prove deployed operation.
+The current production alias was verified against release commit dbfba0b. A synthetic nine-page PDF passes locally but returns HTTP 400 PDF_UNREADABLE on that deployment. Its underlying worker failure remains unconfirmed because that release discards worker errors. The diagnostic correction has not been deployed. Mocked tests do not establish provider availability; local live tests do not prove deployed operation.
 
 ## Deployment
 
@@ -154,10 +156,10 @@ Public deployment and its actual platform behavior remain unverified. Mocked tes
 4. Keep the same IP salt across instances. Use a dedicated Redis database for this application. Redeploy after changing configuration.
 5. Test the deployed URL: configuration status, streamed chat/follow-ups, PDF questions and references, removal/reset, session isolation, mobile layout, quota errors, fail-closed protection, and production POST health returning 404.
 
-No public deployment is claimed. Configuration status does not perform a Google or Redis connectivity test.
+Configuration status does not perform a Google or Redis connectivity test. After releasing the diagnostic correction, reproduce one PDF request and inspect pdf_validation_failure and the matching pdf_validation_worker_exit in Vercel Runtime Logs. Confirm the logged deploymentCommit matches the released commit before interpreting the result. Inspect the deployed function dependencies if dependency resolution/loading fails; do not infer document corruption from an internal failure.
 
 ## Limitations and roadmap
 
 No authentication, persistent history, retrieval, antivirus, separate OCR pipeline, multiple documents, or large uploads. Uncommon PDFs may need re-exporting. Context is bounded, page references can be wrong, token budgets are estimates, and users sharing a network share the same allowance.
 
-Next steps are owner-approved deployment and public-URL verification. Future improvements may include token-aware history selection, accessibility auditing, improved PDF diagnostics, and privacy-preserving operational metrics. Retrieval would be a separately scoped feature.
+Next steps are an owner-approved diagnostic release, confirmation of the production PDF failure cause, and public-URL verification. Future improvements may include token-aware history selection, accessibility auditing, and privacy-preserving operational metrics. Retrieval would be a separately scoped feature.
