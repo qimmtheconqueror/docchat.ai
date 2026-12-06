@@ -67,6 +67,7 @@ button:focus-visible, a:focus-visible, textarea:focus-visible { outline: 2px sol
 .suggestion-chips { grid-row: 6; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .suggestion-chip { display: inline-flex; align-items: center; min-height: 44px; padding: 10px 22px; border: 1px solid transparent; border-radius: 28px; background: var(--surface); color: var(--secondary); font-size: 13px; line-height: 1.5; }
 .suggestion-chip:hover { color: var(--text); background: var(--hover); }
+.suggestion-mobile-label { display: none; }
 
 .composer-area { position: relative; flex-shrink: 0; padding: 12px clamp(20px, 3vw, 40px) 24px; }
 .is-empty .composer-area { padding-top: 0; padding-bottom: clamp(24px, calc(16dvh - 110px), 64px); }
@@ -94,6 +95,9 @@ button:focus-visible, a:focus-visible, textarea:focus-visible { outline: 2px sol
 .privacy-note { margin: clamp(16px, 2dvh, 24px) 12px 0; color: var(--secondary); font-size: 12px; line-height: 1.8; text-align: center; }
 .privacy-note > button { display: inline; padding: 0; border: 0; background: transparent; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .privacy-note > button:hover { color: var(--text); }
+.author-credit { position: absolute; bottom: 24px; left: 32px; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.author-credit a { color: inherit; font-weight: 500; text-decoration: none; }
+.author-credit a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 
 .document-card { display: flex; align-items: center; gap: 11px; width: min(100%, 390px); padding: 9px 10px; margin-bottom: 18px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); }
 .pdf-icon { display: flex; align-items: center; justify-content: center; width: 32px; height: 36px; color: var(--muted); flex-shrink: 0; }
@@ -102,8 +106,11 @@ button:focus-visible, a:focus-visible, textarea:focus-visible { outline: 2px sol
 .document-details { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .document-details > span { padding: 0 4px; }
 
-.conversation-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 24px; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+/* Contain the absolute, visually hidden status inside the thread's scrollport. */
+.conversation-scroll { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 24px; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
 .message-list { width: 100%; max-width: var(--reading-width); margin: 0 auto; padding: 26px 0 24px; }
+.message-list:has(> .error-notice, > .service-notice) { padding-bottom: 0; }
+.message-list > .error-notice, .message-list > .service-notice { margin-bottom: 0; }
 .chat-message { margin-bottom: 32px; }
 .message-body { min-width: 0; }
 .message-author { margin-bottom: 10px; font-size: 12px; font-weight: 600; }
@@ -179,6 +186,11 @@ button:focus-visible, a:focus-visible, textarea:focus-visible { outline: 2px sol
 .privacy-dialog a { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
 .dialog-done { width: 100%; min-height: 42px; margin-top: 24px; border: 1px solid var(--border); border-radius: 9px; background: var(--hover); font-size: 13px; font-weight: 500; }
 .dialog-done:hover { border-color: var(--muted); }
+.dialog-author { margin: 20px 0 0; color: var(--muted); font-size: 12px; }
+
+@media (max-width: 900px) {
+  .author-credit { position: static; margin: 12px 0 0; text-align: center; }
+}
 
 @media (max-height: 950px) and (min-width: 901px) {
   .welcome { grid-template-rows: minmax(12px, 5fr) auto minmax(16px, 1fr) auto minmax(16px, 1fr) auto; }
@@ -194,12 +206,6 @@ button:focus-visible, a:focus-visible, textarea:focus-visible { outline: 2px sol
 @media (max-width: 600px) {
   .page-utilities { padding: 16px 16px 8px; gap: 4px; }
   .utility-button { min-height: 44px; padding: 0 14px; font-size: 12px; gap: 7px; }
-  .welcome { padding: 20px 24px; }
-  .welcome h1 { font-size: 34px; line-height: 1.3; letter-spacing: -.02em; }
-  .welcome h2 { margin-top: 26px; font-size: 24px; }
-  .welcome h2 span { display: inline; }
-  .suggestion-chips { margin-top: 28px; gap: 8px; }
-  .suggestion-chip { min-height: 42px; padding: 9px 14px; font-size: 13px; }
   .composer-area { padding: 12px 16px max(16px, env(safe-area-inset-bottom)); }
   .composer { padding: 20px 20px 16px; border-radius: 20px; }
   .composer textarea { min-height: 58px; font-size: 16px; line-height: 1.65; }
@@ -228,6 +234,29 @@ button:focus-visible, a:focus-visible, textarea:focus-visible { outline: 2px sol
   .suggestion-chips { margin-top: 20px; }
   .privacy-note { margin-top: 12px; }
 }
+@media (max-width: 600px) {
+  .is-empty { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(20px, 5fr) auto minmax(32px, 1fr) auto minmax(24px, 4fr) auto auto; }
+  .is-empty .welcome { display: contents; }
+  .is-empty .welcome h1 { margin: 0; padding: 0 20px; font-size: clamp(28px, 8vw, 32px); line-height: 1.3; letter-spacing: -.02em; }
+  .is-empty .welcome h1 span { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .is-empty .welcome h2 { margin: 0; padding: 0 20px; font-size: clamp(21px, 5.6vw, 23px); line-height: 1.4; }
+  .is-empty .welcome h2 span { display: block; }
+  .is-empty .suggestion-chips { margin: 0; padding: 0 20px; gap: 10px; }
+  .is-empty .suggestion-chip { flex: 1 1 0; justify-content: center; min-width: max-content; max-width: 168px; min-height: 44px; padding: 10px 16px; font-size: 13px; white-space: nowrap; }
+  .is-empty .suggestion-label, .is-empty .suggestion-desktop-only { display: none; }
+  .is-empty .suggestion-mobile-label { display: inline; }
+  .is-empty .composer-area { grid-row: 7; margin-bottom: 0; padding: 14px 20px max(16px, env(safe-area-inset-bottom)); }
+  .is-empty .composer { padding: 12px 18px; border-radius: 22px; }
+  .is-empty .composer textarea { min-height: 24px; line-height: 1.5; }
+  .is-empty .composer-toolbar { margin-top: 6px; }
+  .is-empty .attachment-controls { flex-direction: row; align-items: center; column-gap: 8px; }
+  .is-empty .attachment-button { min-height: 44px; }
+  .is-empty .composer-meta { justify-content: flex-end; margin: 10px 0 0; font-size: 11px; }
+  .is-empty #composer-help { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .is-empty .privacy-note { margin: 12px 0 0; font-size: 11px; line-height: 1.6; }
+  .is-empty .author-credit { margin: 14px 0 0; text-align: left; }
+  .is-empty .author-credit a { text-decoration: underline; text-underline-offset: 3px; }
+}
 @media (forced-colors: active) {
   .welcome h1 span { background: none; color: LinkText; -webkit-text-fill-color: LinkText; }
 }
@@ -254,6 +283,11 @@ button:focus-visible, a:focus-visible, textarea:focus-visible { outline: 2px sol
   .document-lock { width: 38px; height: 40px; }
   .has-conversation .error-notice { flex-wrap: wrap; }
   .has-conversation .error-actions { margin-left: auto; }
+}
+@media (max-width: 600px) and (max-height: 600px) {
+  /* Keep notices readable beside an open keyboard; longer drafts scroll within three lines. */
+  .composer-compact textarea { max-height: 72px; }
+  .has-conversation .composer-area { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

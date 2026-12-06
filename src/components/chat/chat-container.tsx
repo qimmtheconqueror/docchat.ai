@@ -23,7 +23,7 @@ export function ChatContainer() {
   useEffect(() => {
     const area = scrollArea.current;
     if (area && nearBottom) area.scrollTop = area.scrollHeight;
-  }, [chat.messages, nearBottom]);
+  }, [chat.messages, chat.error, chat.availability, nearBottom]);
 
   useEffect(() => {
     const area = scrollArea.current;
@@ -66,6 +66,20 @@ export function ChatContainer() {
     if (chat.send(draft)) { setDraft(""); setNearBottom(true); }
   }
 
+  const notices = <>
+    {chat.availability === "unavailable" && <div className="service-notice" role="status"><span>This demo is temporarily unavailable. Your draft stays here.</span><button onClick={() => void chat.checkHealth()}>Check again</button></div>}
+    {chat.error && <div className="error-notice" role="alert" aria-label="Message error">
+      <div><strong>{chat.error.action ? "One PDF per conversation" : "We couldn't complete that request"}</strong><p>{chat.error.message}</p>
+        {chat.error.retryAfter && <small>Try again in about {chat.error.retryAfter >= 3600 ? Math.ceil(chat.error.retryAfter / 3600) + " hours" : Math.ceil(chat.error.retryAfter / 60) + " minute(s)"}.</small>}
+      </div>
+      <div className="error-actions">
+        {chat.error.action ? <button className="text-button" onClick={reset}>New conversation</button>
+          : chat.canRetry && <button className="text-button" onClick={chat.retry} disabled={!!chat.error.retryAfter || chat.availability !== "ready"}>Retry</button>}
+        <button className="icon-button" aria-label="Dismiss error" onClick={chat.clearError}><X size={17} /></button>
+      </div>
+    </div>}
+  </>;
+
   return <div className="app-shell"
     onDragEnter={event => {
       event.preventDefault();
@@ -101,6 +115,7 @@ export function ChatContainer() {
         <div className="message-list" aria-label="Conversation" aria-busy={chat.isStreaming}>
           {chat.messages.map((message, index) => <ChatMessage key={message.id} message={message}
             onRetry={index === chat.messages.length - 1 && chat.canRetry && !chat.error && chat.availability === "ready" ? chat.retry : undefined} />)}
+          {notices}
           <div role="status" className="sr-only">{chat.isStreaming ? "Generating response. Use Stop response to cancel." : "Response finished."}</div>
         </div>
       </div> : <ChatEmptyState onSuggest={suggest} />}
@@ -108,17 +123,7 @@ export function ChatContainer() {
       <div className="composer-area">
         {!nearBottom && hasConversation && <button className="scroll-bottom icon-button" onClick={() => setNearBottom(true)} aria-label="Scroll to latest message"><ArrowDown size={18} /></button>}
         <div className="composer-inner">
-          {chat.availability === "unavailable" && <div className="service-notice" role="status"><span>This demo is temporarily unavailable. Your draft stays here.</span><button onClick={() => void chat.checkHealth()}>Check again</button></div>}
-          {chat.error && <div className="error-notice" role="alert" aria-label="Message error">
-            <div><strong>{chat.error.action ? "One PDF per conversation" : "We couldn't complete that request"}</strong><p>{chat.error.message}</p>
-              {chat.error.retryAfter && <small>Try again in about {chat.error.retryAfter >= 3600 ? Math.ceil(chat.error.retryAfter / 3600) + " hours" : Math.ceil(chat.error.retryAfter / 60) + " minute(s)"}.</small>}
-            </div>
-            <div className="error-actions">
-              {chat.error.action ? <button className="text-button" onClick={reset}>New conversation</button>
-                : chat.canRetry && <button className="text-button" onClick={chat.retry} disabled={!!chat.error.retryAfter || chat.availability !== "ready"}>Retry</button>}
-              <button className="icon-button" aria-label="Dismiss error" onClick={chat.clearError}><X size={17} /></button>
-            </div>
-          </div>}
+          {!hasConversation && notices}
           <ChatInput value={draft} onChange={setDraft} onSend={send} onStop={chat.stop}
             onUpload={() => upload()} onRemoveDocument={() => { chat.removeDocument(); focusInput(); }} document={chat.document} documentUsed={chat.documentUsed} limits={chat.limits}
             variant={hasConversation ? "compact" : "expanded"}
@@ -128,6 +133,7 @@ export function ChatContainer() {
             <span className="powered-by">Powered by Gemini</span>
           </div>
           <p className="privacy-note">{hasConversation ? "AI may make mistakes. " : "DocChat.AI may make mistakes. Files are processed by Gemini. "}<button onClick={() => privacyDialog.current?.showModal()}>Don&apos;t upload sensitive information.</button></p>
+          {!hasConversation && <p className="author-credit">Created by <a href="https://github.com/qimmtheconqueror" target="_blank" rel="noopener noreferrer">Aqim Kurnia</a></p>}
         </div>
       </div>
     </main>

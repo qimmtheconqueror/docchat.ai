@@ -49,6 +49,7 @@ export function LimitsPrivacyDialog({ dialogRef, limits }: { dialogRef: RefObjec
       </ul>
       <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer">Gemini API terms <ArrowUpRight size={13} /></a>
     </section>
+    <p className="dialog-author">Created by <a href="https://github.com/qimmtheconqueror" target="_blank" rel="noopener noreferrer">Aqim Kurnia</a></p>
     <button className="dialog-done" onClick={close}>Got it</button>
   </dialog>;
 }
