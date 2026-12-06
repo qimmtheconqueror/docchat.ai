@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { BookOpenText, Check, Copy, RotateCcw } from "lucide-react";
+import { Check, Copy, RotateCcw } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { ChatMessage as Message } from "@/types/chat";
@@ -18,9 +18,8 @@ export function ChatMessage({ message, onRetry }: { message: Message; onRetry?: 
     } catch { setCopyError(true); }
   }
   return <article className={`chat-message ${assistant ? "assistant-message" : "user-message"}`} aria-label={assistant ? "Assistant response" : "Your message"}>
-    <div className="message-avatar">{assistant ? <BookOpenText size={17} /> : "Y"}</div>
     <div className="message-body">
-      <div className="message-author">{assistant ? "DocChat" : "You"}{assistant && <span>AI</span>}</div>
+      <div className="message-author">{assistant ? "DocChat.AI" : "You"}</div>
       {!message.content && message.state === "streaming"
         ? <div className="thinking" role="status"><span /><span /><span /><span className="sr-only">Thinking</span></div>
         : assistant ? <div className="markdown"><ReactMarkdown remarkPlugins={[remarkGfm]} components={{
