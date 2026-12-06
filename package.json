@@ -3,8 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --webpack",
-    "build": "next build --webpack",
+    "dev": "npm run build:pdf-worker && next dev --webpack",
+    "build:pdf-worker": "node scripts/build-pdf-worker.mjs",
+    "build": "npm run build:pdf-worker && next build --webpack && node scripts/build-pdf-worker.mjs --verify-trace",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit"
@@ -26,6 +27,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "esbuild": "0.28.2",
     "eslint": "^9.39.5",
     "eslint-config-next": "16.5.0",
     "tailwindcss": "4.3.3",

@@ -1,5 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import { join } from "node:path";
 import { Worker, type WorkerOptions } from "node:worker_threads";
 import { AppError } from "@/lib/errors";
 
@@ -13,65 +14,6 @@ const errorCodes = new Set([
   "ERR_INVALID_ARG_VALUE", "ERR_OUT_OF_RANGE", "ERR_DLOPEN_FAILED", "ENOENT", "EACCES", "EPERM",
   "EAGAIN", "ENOMEM", "PDF_ENCRYPTED", "PDF_XFA_UNSUPPORTED", "PDF_PARSE_ERROR",
 ]);
-
-// Fixed program, no interpolated document data. Resolve inside the worker so
-// Webpack cannot replace the package path with a numeric module identifier.
-const program = String.raw`
-const { parentPort, workerData } = require('node:worker_threads');
-let stage = 'worker-bootstrap';
-let dependencyResolved = false;
-const advance = (value) => {
-  stage = value;
-  parentPort.postMessage({ type: 'stage', stage, dependencyResolved });
-};
-(async () => {
-  let library;
-  try {
-    advance(stage);
-    const { createRequire } = require('node:module');
-    const { join } = require('node:path');
-    advance('dependency-resolve');
-    const load = createRequire(join(workerData.root, 'package.json'));
-    const entry = load.resolve('pdf-lib');
-    dependencyResolved = true;
-    advance('dependency-load');
-    library = load(entry);
-    advance('pdf-parse');
-    const { PDFDocument, PDFDict, PDFName } = library;
-    const pdf = await PDFDocument.load(workerData.bytes, { throwOnInvalidObject: true, updateMetadata: false });
-    advance('pdf-structure');
-    if (!(pdf.catalog instanceof PDFDict)) {
-      parentPort.postMessage({ type: 'failure', kind: 'document', errorCode: 'PDF_PARSE_ERROR' });
-      return;
-    }
-    if (pdf.isEncrypted) {
-      parentPort.postMessage({ type: 'failure', kind: 'document', errorCode: 'PDF_ENCRYPTED' });
-      return;
-    }
-    const form = pdf.catalog.lookupMaybe(PDFName.of('AcroForm'), PDFDict);
-    if (form?.has(PDFName.of('XFA'))) {
-      parentPort.postMessage({ type: 'failure', kind: 'document', errorCode: 'PDF_XFA_UNSUPPORTED' });
-      return;
-    }
-    advance('page-count');
-    parentPort.postMessage({ type: 'result', pages: pdf.getPageCount() });
-  } catch (error) {
-    // pdf-lib 1.17.1's ES5 Error subclasses lose their prototype/name on Node 24.
-    // Recognize only known parser message prefixes, then discard the message.
-    // Unknown exceptions and failures before parser initialization stay internal.
-    let documentCode;
-    if (library && error instanceof Error && error.name === 'Error') {
-      if (/^Input document to .PDFDocument\.load. is encrypted\./.test(error.message)) documentCode = 'PDF_ENCRYPTED';
-      else if (/^(Failed to parse (PDF document|number) \(line:|Trying to parse invalid object:|Missing catalog \(ref=|Expected instance of |Unrecognized stream type:|Attempted to convert PDFArray with |Attempted to convert ".* to a date, but it does not match the PDF date string format\.)/.test(error.message)) documentCode = 'PDF_PARSE_ERROR';
-      else if (error.message.endsWith(' stream encoding not supported') || error.message.includes(' due to corrupt page tree:')) documentCode = 'PDF_PARSE_ERROR';
-    }
-    parentPort.postMessage({
-      type: 'failure', kind: documentCode ? 'document' : 'internal',
-      errorName: error?.name, errorCode: documentCode || error?.code,
-    });
-  }
-})();
-`;
 
 function safeField(value: unknown, allowed: Set<string>): string | null {
   return typeof value === "string" ? allowed.has(value) ? value : "Unknown" : null;
@@ -90,7 +32,7 @@ function validationError(kind: Failure) {
 // Inject only the worker boundary/deadline for local failure tests. No route or
 // environment variable can enable a mock worker or bypass validation.
 export function createPdfPageCounter(
-  createWorker: (source: string, options: WorkerOptions) => Worker = (source, options) => new Worker(source, options),
+  createWorker: (filename: string, options: WorkerOptions) => Worker = (filename, options) => new Worker(filename, options),
   deadlineMs = 5000,
 ) {
   return function countPages(bytes: Uint8Array): Promise<number> {
@@ -136,10 +78,10 @@ export function createPdfPageCounter(
       };
 
       try {
-        worker = createWorker(program, {
-          eval: true,
-          // next.config.ts explicitly traces the external parser and dependencies.
-          workerData: { bytes, root: process.cwd() },
+        // One build-time bundle, explicitly traced by next.config.ts. No runtime
+        // package resolution or Webpack module identifiers enter the worker.
+        worker = createWorker(join(process.cwd(), "generated", "pdf-worker.cjs"), {
+          workerData: { bytes },
           resourceLimits: { maxOldGenerationSizeMb: 96, maxYoungGenerationSizeMb: 16, stackSizeMb: 2 },
           stdout: true, stderr: true,
         });
