@@ -6,7 +6,7 @@ DocChat.AI is a lightweight AI-powered document and conversational assistant. St
 
 [Try DocChat.AI](https://docchat-ai-rouge.vercel.app)
 
-The demo is deployed on Vercel. The final scrolling correction and author attribution in this checkout have not yet been confirmed in a deployed release; the live interface may differ. Availability and response times depend on shared usage limits and provider availability.
+The demo is deployed on Vercel. The model migration in this checkout has not yet been deployed or verified in production; the live interface and configured model may differ. Availability and response times depend on shared usage limits and provider availability.
 
 Use public or sample documents. **Do not upload sensitive, personal, or confidential information.**
 
@@ -28,13 +28,25 @@ Use public or sample documents. **Do not upload sensitive, personal, or confiden
 | Application | Next.js 16.5 App Router, React 19, TypeScript |
 | Interface | Tailwind CSS 4/PostCSS, shared CSS tokens, Lucide icons |
 | Responses | React Markdown, remark-gfm, NDJSON streaming |
-| AI | Google Gemini Developer API, Google Gen AI SDK, `gemini-3.1-flash-lite` default model |
+| AI | Google Gemini Developer API, Google Gen AI SDK, `gemini-3.5-flash-lite` default model |
 | PDF validation | pdf-lib in Node.js Worker Threads |
 | Quotas | Upstash Redis REST API and atomic Redis Lua scripts |
 | Runtime and hosting | Node.js 24, Vercel |
 | Build and development | esbuild for worker bundling, Next.js Webpack build, ESLint, TypeScript, Playwright |
 
 pdf-lib validates the document; Gemini interprets its contents. esbuild and Playwright are build/development tooling rather than external application services.
+
+## Gemini Model
+
+The default is `gemini-3.5-flash-lite`, with an explicit server-side `GEMINI_MODEL` override. The existing Google Gen AI SDK 3.7.0 supports streamed text, native inline PDFs, and bounded multi-turn history without changing API architecture. Google documents a 1,048,576-token input window and 65,536-token output limit; the application retains its smaller limits below. See the [official model documentation](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite).
+
+The documented knowledge cutoff is **March 2026**, with some domains limited to **January 2025**. Answers can still be inaccurate, slow, or unavailable. See the [Google DeepMind model card](https://deepmind.google/models/model-cards/gemini-3-5-flash-lite/).
+
+The application keeps `maxOutputTokens: 2048`, one candidate, and `includeThoughts: false`. Thinking remains at the model's default minimal level; hiding thought summaries does not disable thinking. Only visible answer text is forwarded; thought parts, signatures, and other provider metadata are excluded. See [Google's thinking documentation](https://ai.google.dev/gemini-api/docs/thinking).
+
+Standard input/output is available on [Free Tier](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.5-flash-lite). The owner confirmed this project's active limits on 8 December 2026: 15 RPM, 250,000 input TPM, and 500 RPD. Application ceilings remain 10 global requests per rolling minute, 100 per UTC day, and 200,000 estimated input units per rolling minute, with stricter per-network limits. Estimates cannot strictly enforce Google's token quota. Provider quotas are project-wide, reset on Google's schedule, and do not guarantee capacity; check [active rate limits](https://ai.google.dev/gemini-api/docs/rate-limits) before changing models or deploying to another project.
+
+HTTP retries and SDK automatic continuation are disabled, preserving one upstream inference attempt per quota reservation. There is no model fallback. Quota exhaustion returns a sanitized 429; provider HTTP 408/504 and local deadlines are classified as timeouts, while unavailable service remains a separate error. Failures after streaming starts use a sanitized NDJSON error and preserve partial text. Failure-only server warnings contain a generated request ID, model identifier, upstream status when available, category, elapsed time, timeout source, and stream state. They exclude raw exceptions and user content. A successful smoke test does not guarantee future provider availability.
 
 ## System Architecture
 
@@ -143,7 +155,7 @@ Copy the sanitized `.env.example`; never commit `.env.local` or use a `NEXT_PUBL
 | Variable | Requirement |
 | --- | --- |
 | `GEMINI_API_KEY` | Required for inference; Gemini Developer API key |
-| `GEMINI_MODEL` | Optional; defaults to `gemini-3.1-flash-lite` |
+| `GEMINI_MODEL` | Optional; defaults to `gemini-3.5-flash-lite`; update existing Vercel overrides explicitly |
 | `UPSTASH_REDIS_REST_URL` | Required for production chat; HTTPS REST URL |
 | `UPSTASH_REDIS_REST_TOKEN` | Required for production chat; REST token |
 | `RATE_LIMIT_IP_SALT` | Required for production chat; random value of at least 32 characters, stable across instances |
@@ -156,6 +168,7 @@ Development uses process-local in-memory request and budget limits, even if Redi
 1. Import the GitHub repository into Vercel as a Next.js project.
 2. Use Node.js 24 and the existing `npm run build` command.
 3. Add the required server environment variables to the intended Vercel environments. Keep the IP salt consistent across instances.
+   For this migration, set `GEMINI_MODEL=gemini-3.5-flash-lite`; an existing `gemini-3.1-flash-lite` override takes precedence over the new default. Keep the current API key, protection settings, and application limits.
 4. Preserve automatic worker generation and `/api/chat` output tracing.
 5. Verify the deployed commit and test general chat, first-PDF attachment with preserved history, document follow-ups, Stop/retry, draft replacement, retained-document New conversation, quota errors, privacy controls, and mobile scrolling.
 
@@ -165,14 +178,15 @@ The project is designed for Gemini Developer API Free Tier, a free-tier Upstash 
 
 | Area | Evidence |
 | --- | --- |
-| Backend logic | 30 tests rerun for this release; validation, worker failures, streaming, quotas, budgets, and sanitized provider errors |
+| Backend logic | 36 tests passed; validation, worker failures, streaming, quotas, budgets, SDK compatibility, sanitized diagnostics, and one-attempt safeguards |
 | Browser E2E | 37 Chrome scenarios passed across desktop/tablet, six mobile portrait sizes, landscape, keyboard-height, and enlarged-text simulations; health/chat services are mocked, not live Gemini/Redis |
 | PDF runtime | Real isolated worker execution, including malformed/encrypted rejection and a nine-page incident-scale fixture; compiled SDK/history boundary uses mocked upstreams |
 | Build and safeguards | Local production build, type/lint checks, worker trace, fail-closed HTTP checks, and secret scan passed |
-| Public clone contents | A clean 43-file publication snapshot passed lockfile installation, production build/tracing, lint/types, and compiled PDF execution without local credentials or private infrastructure |
-| Earlier live integration | Live Gemini chat/PDF/follow-up/streaming/cancellation and Redis Lua concurrency/limits/expiration checks passed previously; not repeated for this layout change |
+| Public clone contents | An earlier clean 43-file publication snapshot passed installation/build/tracing, lint/types, and compiled PDF execution without credentials or private infrastructure; this snapshot test was not repeated for the model migration |
+| Live Gemini 3.5 | Five paced local-handler calls passed on 8 December 2026: general chat, conversation recall, native two-page PDF summary, document follow-up, and streaming cancellation. Each made one upstream call with HTTP 200; four completed with STOP. This used the real SDK/worker and the development limiter, not deployed production |
+| Earlier Redis integration | Live Redis Lua concurrency, limits, and expiration checks passed previously; Redis was unchanged and live connectivity was not repeated for this migration |
 | Deployed PDF handling | Owner previously confirmed successful PDF inference after the bundled-worker release |
-| Remaining acceptance | Final release commit and deployed UI smoke test; physical mobile keyboards and non-Chrome browsers |
+| Remaining acceptance | Owner-approved publication, explicit Vercel model override, deployed commit/model and smoke verification; physical mobile keyboards and non-Chrome browsers |
 
 Mocked service tests establish application behavior, not current provider availability. Local production checks do not establish that this checkout is deployed.
 

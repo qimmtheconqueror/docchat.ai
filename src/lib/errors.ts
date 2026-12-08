@@ -12,14 +12,20 @@ export class AppError extends Error {
   }
 }
 
+export function upstreamStatus(error: unknown): number | undefined {
+  if (error instanceof AppError) return undefined;
+  const status = typeof error === "object" && error !== null && "status" in error ? error.status : undefined;
+  return typeof status === "number" && Number.isInteger(status) && status >= 400 && status < 600 ? status : undefined;
+}
+
 export function publicError(error: unknown): AppError {
   if (error instanceof AppError) return error;
-  const status = typeof error === "object" && error !== null && "status" in error
-    ? Number(error.status) : undefined;
+  const status = upstreamStatus(error);
   if (status === 429) {
     return new AppError(429, "PROVIDER_QUOTA", "Gemini's free quota is busy or exhausted. Please try again later.", 60);
   }
-  if (error instanceof Error && ["AbortError", "TimeoutError"].includes(error.name)) {
+  if (status === 408 || status === 504 ||
+      (error instanceof Error && ["AbortError", "TimeoutError"].includes(error.name))) {
     return new AppError(502, "TIMEOUT", "The response took too long. Please try again with a shorter question.");
   }
   return new AppError(502, "PROVIDER_UNAVAILABLE", "The AI service is unavailable right now. Please try again later.");

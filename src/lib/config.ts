@@ -18,7 +18,7 @@ export function getLimits(): ResourceLimits {
 }
 
 export function getModel() {
-  return process.env.GEMINI_MODEL?.trim() || "gemini-3.1-flash-lite";
+  return process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
 }
 
 export function productionProtectionConfigured() {

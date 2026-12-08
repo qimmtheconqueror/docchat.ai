@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     const response = await getGeminiClient().models.generateContent({
       model: getModel(),
       contents: "Reply with exactly: API connection successful.",
-      config: { maxOutputTokens: 64, abortSignal: AbortSignal.any([request.signal, AbortSignal.timeout(20000)]) },
+      config: { maxOutputTokens: 64, automaticContinuation: false, abortSignal: AbortSignal.any([request.signal, AbortSignal.timeout(20000)]) },
     });
     if (!response.text) throw new AppError(502, "EMPTY_RESPONSE", "Gemini returned an empty response.");
     return Response.json({ status: "success", model: getModel(), response: response.text }, { headers: { "Cache-Control": "no-store" } });
